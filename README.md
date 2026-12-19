@@ -5,6 +5,12 @@
 
 Can a frozen model tell who lives where after the statements disappear? This repository contains a controlled experiment on temporal locality in a small Transformer. Attention ends at the sentence boundary. Three exponentially weighted traces of feed-forward activity per layer change the gains on subsequent computations. A linked variant records products of neighboring channel preferences at successive token positions. No earlier text or KV cache reaches a query.
 
+## Follow-up experiment
+
+[**Dynamical Inductive Biases for Self-Organization in Neural Networks**](experiments/dynamical-bias/README.md) · [中文报告](experiments/dynamical-bias/REPORT.zh.md)
+
+A separate synthetic order-tracking study tests when a model can use information preserved by its dynamics. The release includes paired gate exchanges, an independent CPU replay and 18 checkpoints.
+
 ## Main observations
 
 Six independent seeds each trained three trace rules under two schedules. The sentences and their order within topic were matched. The gap schedule increased eligible long returns per run from 14.83 to 35,277. Both models below use the linked rule.
