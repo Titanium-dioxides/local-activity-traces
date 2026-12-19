@@ -1,0 +1,80 @@
+\section{Local inertia in the feed-forward network}
+A scene starts with zero state. Each Transformer block \cite{attention} attends causally inside a single utterance. At event $t$ and position $p$, let $a_{p}$ be the 192-dimensional GELU output before modulation in one layer. Only gain changes carry information across events. In particular, multiplying a zero activation by any allowed gain leaves it zero. A negative trace can suppress a previously active channel, so the mechanism permits reuse without enforcing repetition.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{gate.pdf}
+\caption{The linked model at one layer. An edge connects neighboring channel pairs $j$ and $i$ on a fixed ring. The source preference at the current token determines the sign and size of the edge contribution to the receiver.}
+\end{figure}
+
+\noindent\textbf{What is recorded.}
+Index 96 channel pairs by $i$, let $j=(i-1)\bmod 96$, and set $z_{p,i}=\tanh(a_{p,2i}-a_{p,2i+1})$. The linked rule records two statistics over the $T=4$ input positions of a completed event,
+\begin{equation}
+ u_i=\frac1T\sum_{p=1}^T z_{p,i},\qquad
+ e_i=\frac{1}{T-1}\sum_{p=1}^{T-1}z_{p,j}z_{p+1,i}.
+\end{equation}
+The graph is fixed. What can change with experience is the strength and sign of each recorded association. The model receives no address for a person, predicate or city.
+
+\noindent\textbf{When it is used.}
+For $q_t=[u,e]$ and $\rho_k\in\{0.15,0.65,0.94\}$ the state after event $t$ and the state available while reading $t$ are
+\begin{equation}
+ S_{t,k}=\rho_k S_{t-1,k}+(1-\rho_k)q_t,\qquad
+ [\bar U,\bar E]_t=\sum_k w_{\ell k}S_{t-1,k}.
+\end{equation}
+The weights $w_{\ell k}$ form a learned simplex per layer $\ell$. With $g_{p,i}=(\bar U_i+z_{p,j}\bar E_i)/2$, the pair receives gains $1+0.95g_{p,i}$ and $1-0.95g_{p,i}$ before the output projection and residual addition. Both lie in $[0.05,1.95]$.
+
+\noindent\textbf{Matched controls.}
+The \emph{marginal} rule replaces $e_i$ by the product of the means of the same source and receiver samples. This equals the expected product average after uniformly permuting the three receiver positions. The difference is their within-event covariance with divisor three. Both rules can encode associations. The \emph{node} rule instead writes $\tanh(\mathrm{LN}(\mathrm{mean}_p\,\mathrm{ReLU}(a_p)))$ and gives each channel gain $1+0.95\bar S_i$. It matches state size but also changes the channel representation and readout.
+
+\clearpage
+\section{Changing the opportunity to learn across gaps}
+Each scene draws two distinct names out of 16. Each person has three independent facts, a visit, a workplace and a home, initially sampled uniformly with replacement from 16 cities. Each of 96 events selects one of the six facts uniformly. Before speaking, the generator replaces its city by a uniformly chosen different one with probability $0.48$, $0.12$ or $0.01$ per mention, respectively. Other facts stay fixed. A verb is sampled uniformly from two synonyms for the selected topic.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{timeline.pdf}
+\caption{The first scene of seed 89101. Each mark is one utterance. Both rows preserve every statement and its order within topic. The lower row leaves a contiguous interval free of one topic.}
+\end{figure}
+
+\noindent\textbf{Supervision.}
+The vocabulary has 40 atomic symbols, including Chinese names, verbs and places. An English gloss of a statement is \emph{[start] Ahe lives-in Linjiang [period]}. Training predicts each of the four tokens after the start symbol with equal cross-entropy weight. There is no extra retrieval objective, timestamp, fact identifier or decay label. The city can change on a return, so the latest observation is predictive but occasionally wrong as a training target.
+
+\noindent\textbf{Why change the order?}
+An eligible return has both people previously observed on the returning topic with different latest cities. Count intervening events since either person was last mentioned on that topic. In two exploratory IID streams of 7,077,888 events each, only 11 and 16 eligible returns followed at least 32 intervening events. Extending to 21,233,664 events yielded just 27 and 33. These pilot streams motivated the design and contribute no observations to the new comparisons.
+
+\noindent\textbf{Paired schedules.}
+IID refers to the sampling of fact indices. In the gap condition we choose a focal topic uniformly per scene. We draw an integer length uniformly from 8 through 40, capped by the number of nonfocal events. A uniformly placed interval of this length leaves at least 12 positions on each side. We sample positions for all focal events uniformly without replacement outside the interval. We fill those and the complementary positions in their original relative orders. This preserves the exact per-topic transitions, including changes of city. It also changes clustering and cross-topic context. A return on both sides is possible but not guaranteed.
+
+\noindent\textbf{Budget.}
+Each of six new seeds produces six models from identical initial tensors, crossing three rules with two schedules. Each model sees 36,864 optimizer steps of three fresh scenes, or 10,616,832 events. Checkpoints are fixed at 8,192, 24,576 and 36,864 steps. No checkpoint is selected on test performance. Section~\ref{sec:impl} details the slow adaptation of the layer weights.
+
+\clearpage
+\section{Testing who owns a location}
+For each seed and each focal topic, retain 192 fresh 64-event IID prefixes where both people have been observed on that topic and their last cities differ. Build a second world by exchanging the two names on \emph{every} focal statement. All verbs, places and other statements remain unchanged. In both worlds ask separately about each person using the same sampled verb. The input is only the start symbol, name and verb. Reading never writes to the state. We score the last stated city, with no extra stochastic city transition at query time.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lcccc@{}}\toprule
+ & Latest home of A & Latest home of B & Answer A & Answer B\\\midrule
+World 1 & Linjiang & Beishan & Linjiang & Linjiang\\
+World 2 & Beishan & Linjiang & Linjiang & Linjiang\\\bottomrule
+\end{tabular}
+\caption{A failure hidden by candidate hits. This example has 100\% candidate hits, 50\% accuracy and zero owner advantage. Neither world has two correct answers.}
+\end{table}
+
+\noindent\textbf{Interference.}
+After the prefix, we supply $d\in\{0,2,8,16,32\}$ events about the other two topics. In the primary \emph{collision} condition, randomly assign the two target cities and two distinct foils one-to-one to the four other person--topic pairs. Each successive block of four events visits all four in random order. The same suffix is used in both worlds. At $d=32$ all four cities have appeared eight times each. This is deliberate interference and can raise candidate hits. A second, \emph{ordinary} suffix continues the other four facts at their original change rates without using target cities to construct the suffix. Both tests impose a topic absence.
+
+\noindent\textbf{Free predictions.}
+Let $A$ be the fraction of full-vocabulary top predictions that equal the correct city and $O$ the fraction that equal the other person's city. Define
+\begin{equation}
+ C=A+O\quad\text{(candidate hit)},\qquad
+ D=A-O\quad\text{(owner advantage)}.
+\end{equation}
+Let $S$ be the fraction of worlds where both answers coincide and $J$ the fraction with both correct. For a same-answer world the two signed scores cancel or both vanish. Every other world contributes at most one in absolute value, hence $|D|\le 1-S$. Also, predictions unchanged under a world swap give $D=0$ when averaged across worlds. These identities hold without assuming uniform city frequencies.
+
+\noindent\textbf{What counts as memory here?}
+Holding the prompt fixed across the two worlds removes any answer that depends only on the learned parameters and the current sentence. A positive $D$ then requires a history-dependent preference aligned with the owner. This test allows partial success. Requiring both answers to be right in both worlds imposes a stronger criterion for reliable binding.
+
+\noindent\textbf{Analysis plan.}
+The primary contrast is gap minus IID for linked $D$ at the final checkpoint with 32 collision events. We average equally over topics, worlds, cases and people within seed. A paired 95\% Student interval uses six seed differences and five degrees of freedom. We also enumerate all $2^6$ sign flips of the differences for a two-sided sensitivity check under sign symmetry. The comparison was fixed in an internal hashed plan before training. It was not publicly registered. Other analyses are exploratory and intervals are unadjusted.

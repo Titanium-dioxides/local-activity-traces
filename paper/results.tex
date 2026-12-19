@@ -1,0 +1,90 @@
+\section{Prediction and binding after gap training}
+\textbf{Primary comparison.}
+The two schedules produce exactly the same number of eligible returns within each seed. Reordering increases the mean count with a gap of at least 32 from 14.83 to 35,277, a factor of 2,378. For the linked model the mean owner advantage at $d=32$ is $0.499$ percentage points (pp) under IID training and $0.354$ pp under gap training. The difference is $-0.145$ pp, with a 95\% interval of $[-0.898,0.609]$ pp and sign-flip $p=0.8125$. Two seeds improve, one ties and three decline. This estimate leaves room for effects in either direction.
+
+\begin{figure}[h]
+\centering\includegraphics[width=.96\linewidth]{paired.pdf}
+\caption{Each line is a matched seed. Left, eligible returns after at least 32 events on a logarithmic scale. Right, the linked model's primary test with both targets repeated as distractors. Diamonds mark means. Overlapping lines reflect equal or similar values.}
+\end{figure}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrrrr@{}}\toprule
+ & & \multicolumn{2}{c}{Next city (\%)} & $d=0$ & \multicolumn{4}{c}{$d=32$, collision}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-5}\cmidrule(l){6-9}
+Rule & Training & IID & Gap & $D$ & $C$ & $D$ & $S$ & $J$\\\midrule
+Node & IID &37.58&37.46&2.98&63.23&0.12&94.69&0.62\\
+Marginal & IID &9.66&9.69&1.88&17.12&0.43&56.35&0.32\\
+Linked & IID &23.58&23.55&3.38&37.71&0.50&73.78&0.61\\
+\addlinespace
+Node & Gap &41.82&42.60&17.82&60.45&$-0.04$&89.64&0.88\\
+Marginal & Gap &11.26&11.36&3.38&17.25&0.77&60.34&0.33\\
+Linked & Gap &36.04&36.26&6.03&40.29&0.35&72.99&1.13\\\bottomrule
+\end{tabular*}
+\caption{Final means across seeds. Next-city accuracy uses 384 new scenes per schedule per seed, including changes and first mentions. Recall columns use last stated locations. $D$ is in pp. Candidate hits $C$, identical answers $S$ and both correct $J$ are percentages.}
+\end{table}
+
+\textbf{Next-city prediction.}
+On held-out IID streams, all six linked pairs improve, by a mean of 12.46 pp (95\% interval $[3.37,21.56]$). Node has the highest mean stream accuracy and immediate $D$ under gap training. Marginal has the largest mean delayed $D$, despite weak stream prediction. At $d=32$, linked minus marginal under gap training is $-0.41$ pp $[-1.09,0.26]$, and linked minus node is $0.40$ pp $[-0.18,0.97]$. The study gives no clear advantage to preserving adjacent products on this endpoint.
+
+\clearpage
+\section{What remains when the answer is wrong?}
+\textbf{A privileged score diagnostic.}
+For world $w$ and person $i$, let $m_{wi}$ be the logit of the correct city minus that of the other person's city. We score the sign of three quantities, giving a tie half credit,
+\begin{equation}
+ m_{wi},\qquad b_w=(m_{w1}+m_{w2})/2,\qquad b=(b_1+b_2)/2.
+\end{equation}
+The first asks which of two supplied candidates wins for one query. The second assigns the two cities jointly within one world. The third, the \emph{crossed sign}, uses four queries in two worlds. A preference for a city common to both people cancels in $b_w$. A name-specific preference unchanged across worlds cancels in $b$. This contrast can recover a weak interaction obscured by much larger biases. It uses privileged information unavailable in ordinary inference.
+
+\begin{figure}[h]
+\centering\includegraphics[width=\linewidth]{curves.pdf}
+\caption{Collision tests at the final checkpoint. Left, either target city wins. Center, the correct owner's city wins more often than the alternative. Right, positive crossed score, with 50\% indicating no directional preference. Lines connect observed means.}
+\end{figure}
+
+\textbf{Three readings of the same outputs.}
+For gap-trained linked models at $d=32$, correct and other-owner top predictions occur 20.32\% and 19.97\% of the time. Only one of 3,456 history pairs has all four answers correct. Even with both cities supplied, the single-query sign scores 50.41\% $[49.93,50.89]$. One-world assignment scores 50.95\% $[50.09,51.82]$. The crossed sign reaches 67.66\% $[57.46,77.86]$, but only 2.40\% of pairs have strictly positive assignments in both worlds. In 72.71\% of pairs $|b|\le 0.01$ logits. Giving all such cases half credit yields 62.20\% $[53.74,70.66]$. This threshold is an exploratory sensitivity check.
+
+\textbf{Changing the distractors.}
+At the same delay, the ordinary suffix reduces candidate hits for gap-trained linked models from 40.29\% to 20.17\%. Owner advantage is 0.09 pp and the crossed sign remains at 67.51\%. Repetition of the candidate cities can inflate hits even when those repetitions carry no information about the focal assignment.
+
+\textbf{Training trajectory.}
+At the three checkpoints, immediate $D$ for gap-trained linked models grows from 0.52 to 3.07 to 6.03 pp. Delayed $D$ is 0.08, 0.28 and 0.35 pp. The corresponding delayed crossed signs are 65.09\%, 67.69\% and 67.66\%. More training within this budget chiefly changes immediate behavior.
+
+\clearpage
+\section{Which activity traces affect the decision?}
+For each paired history we intervene after the last event and before the query. Exchanging a subset of coordinates replaces those coordinates with their values from the other world, at all layers. We keep the question and reference answer fixed. This tests use at read time. It cannot show that a trace created the information independently of earlier computations.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular*}{.94\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}\toprule
+ &\multicolumn{3}{c}{No added delay}&\multicolumn{3}{c}{32 collision events}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+State at query & $C$ & $D$ & Crossed & $C$ & $D$ & Crossed\\\midrule
+Intact &75.90&6.03&77.94&40.29&0.35&67.66\\
+Exchange edges &75.89&$-5.14$&32.41&40.25&$-0.41$&33.19\\
+Exchange nodes &75.89&5.14&67.59&40.25&0.41&66.81\\
+Zero edges &36.95&0.17&60.82&38.68&0.04&52.26\\
+Reset all &12.56&0.00&50.00&12.56&0.00&50.00\\\bottomrule
+\end{tabular*}
+\caption{Gap-trained linked models. $D$ is in pp, other columns in percent. Node and edge exchanges produce the same two hybrid states in reverse order, so their signed effects relative to zero are algebraically paired.}
+\end{table}
+
+\textbf{Changing the assignment while preserving hits.}
+With no added delay, exchanging edge traces reduces $D$ by 11.17 pp $[3.25,19.09]$ while candidate hits change by only 0.01 pp. Zeroing edges discards much of the candidate signal as well. At $d=32$ the intact minus exchanged contrast in $D$ is 0.76 pp $[-0.36,1.88]$. The corresponding crossed-sign change is 34.48 pp $[12.29,56.66]$. Hybrid states may fall outside the training distribution. Full-state exchange exactly reverses world logits by construction and serves as an implementation check.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular*}{.98\linewidth}{@{\extracolsep{\fill}}lrrr@{}}\toprule
+Exchanged rate & $\Delta D$, $d=0$ & $\Delta D$, $d=32$ & $\Delta$ crossed, $d=32$\\\midrule
+Fast (0.15) & $0.17\ [-0.01,0.35]$ & $-0.022\ [-0.047,0.003]$ & $0.01\ [-0.15,0.18]$\\
+Middle (0.65) & $2.64\ [0.92,4.36]$ & $0.09\ [-0.10,0.29]$ & $0.26\ [-0.61,1.13]$\\
+Slow (0.94) & $9.13\ [2.68,15.58]$ & $0.61\ [-0.45,1.67]$ & $35.04\ [13.95,56.13]$\\\bottomrule
+\end{tabular*}
+\caption{Exploratory exchange of both trace types at one rate. Entries are intact minus exchanged in pp with paired 95\% intervals. Effects can interact and need not add.}
+\end{table}
+
+\textbf{Before training.}
+We replayed the paired histories using the original random tensors and equal rate weights. For linked models, immediate $D$ rose from 0.06 to 6.03 pp after gap training, a paired change of 5.97 pp $[1.88,10.06]$. At 32 events, the crossed sign rose from 50.58\% to 67.66\%, a change of 17.09 pp $[5.61,28.57]$. This post hoc comparison supports a learned contribution to the score signal. It bundles changes to the base network and to the rate weights.
+
+\textbf{Does each timescale have a distinct job?}
+The slow trace also has the largest immediate effect. At $d=0$ the gap-trained linked model's $D$ is 0.28 pp for visits, 6.32 for work and 11.48 for home. At $d=32$ these values are 0.00, 0.48 and 0.59 pp. More stable facts are easier here, but their transition rates already differ in the data. Neither these differences nor the rate swaps establish a separate learned timescale for each topic.

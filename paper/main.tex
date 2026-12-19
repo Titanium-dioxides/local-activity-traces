@@ -1,0 +1,46 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,left=1in,right=1in,top=0.90in,bottom=0.94in]{geometry}
+\usepackage{amsmath,amssymb,graphicx,xcolor,booktabs,hyperref}
+\definecolor{Ink}{HTML}{16354B}
+\definecolor{Teal}{HTML}{007263}
+\hypersetup{colorlinks=true,linkcolor=Teal,urlcolor=Teal,citecolor=Teal,
+pdftitle={Location Recall and Entity Binding with Local Activity Traces},pdfauthor={Zehe Zhang}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\intextsep}{9pt}
+\setlength{\abovecaptionskip}{5pt}
+\setlength{\belowcaptionskip}{0pt}
+\renewcommand{\arraystretch}{1.09}
+\raggedbottom
+\newcommand{\repo}{\href{https://github.com/Titanium-dioxides/local-activity-traces}{github.com/Titanium-dioxides/local-activity-traces}}
+\begin{document}
+{\sffamily\small\bfseries\color{Teal} TECHNICAL REPORT \hfill SEQUENCE MODELING}\par
+{\color{Teal}\hrule height 1pt}
+\vspace{11pt}
+{\sffamily\fontsize{22}{25}\selectfont\bfseries\color{Ink}
+Location Recall and Entity Binding\\with Local Activity Traces\par}
+\vspace{4pt}
+{\large\bfseries Zehe Zhang}\quad Jilin University\quad
+\href{mailto:zhzhang9924@mails.jlu.edu.cn}{\texttt{zhzhang9924@mails.jlu.edu.cn}}
+\par\vspace{6pt}
+{\small
+\textbf{\color{Teal}Abstract}\quad
+Can a Transformer track who lives where if each sentence disappears after it is read? We test a small causal model in which recent feed-forward activity and local co-activation modulate later channel gains. Frozen models read synthetic statements one at a time. Paired histories exchange two names while preserving the location sequence. We train 36 models across six seeds, three trace rules and two schedules with identical statements. Rearranging topics increases the mean number of eligible returns after at least 32 intervening events from 14.8 to 35,277 per run. For the linked rule, held-out next-city accuracy rises from 23.58\% to 36.04\%. Yet after 32 interfering events, the change in correct-owner minus other-owner predictions is $-0.145$ percentage points (paired 95\% interval $[-0.898,0.609]$). Exchanging co-activation traces reverses a short-delay owner preference. At long delays a diagnostic that pools scores across two counterfactual histories still detects pairing information, while a single query barely discriminates the two cities. These results separate the persistence of a score signal from reliable retrieval of a fact.\par}
+\vspace{4pt}
+\section{Introduction}
+Suppose two people live in different cities. After reading about both people's work, a language model may still favor one of their home cities whenever asked about either person. It has retained something about the recent scene. Has it retained who lives where?
+
+We study a specific architectural hypothesis about temporal locality. A computation that just occurred changes the gain of nearby computations for a limited time. The change can depend on activity in a single channel or on the joint activity of two channels at adjacent tokens. The architecture supplies a recurrent numerical state. Whether this state will support person-specific recall must be learned from next-token prediction alone.
+
+Three tests address this question. First, we alter the number of long gaps in training while holding the statements fixed. Second, we ask the same questions after two possible histories that assign the cities differently. Third, we exchange selected traces across these histories just before reading the answer. The first test addresses training opportunity, the second measures behavior, and the third identifies which parts of the state influence a prediction.
+
+The strongest evidence for learned use of the trace is a dissociation. Exchanging local co-activation statistics can change the preferred owner while leaving the chance of naming either candidate almost unchanged. After longer delays, the same exchange still affects small differences in scores. We quantify how much information can be recovered from a single question and how much requires access to both histories.
+
+{\small\textbf{Code and results}\quad\repo}
+\clearpage
+\input{method}
+\clearpage
+\input{results}
+\clearpage
+\input{discussion}
+\end{document}

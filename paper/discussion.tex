@@ -1,0 +1,71 @@
+\section{Interpretation and limitations}
+\textbf{What an exponential trace can preserve.}
+For two histories followed by the same suffix, first-layer pre-gate activations in that suffix depend only on the current utterance. Subtracting the two updates in equation (2) cancels their evidence exactly. By induction the first-layer difference after $d$ shared events is
+\begin{equation}
+ \Delta S_{t+d,k}=\rho_k^d\,\Delta S_{t,k}.
+\end{equation}
+Even the slowest first-layer trace retains only $0.94^{32}\simeq0.138$ of the initial difference. In upper layers the lower layers' gains affect new evidence, so this identity no longer holds in general. A decaying difference can keep its sign while its magnitude becomes too small to change the winning token. This is one possible explanation for the separation in Figure~4. The experiment does not identify the exact route by which a particular fact persists.
+
+\textbf{Relation to earlier work.}
+Fast weights \cite{fast} and differentiable plasticity \cite{plastic} provide mechanisms for activity-dependent changes within a sequence. Linear attention can also be formulated as fast weight programming \cite{program}. Here the dynamic state modulates pairs of existing channels along a sparse fixed graph. There is no dense outer-product update or learned key lookup. Moving-average gated attention \cite{mega} and segment recurrence with memory tokens \cite{rmt} illustrate two other ways to carry information forward. Our results concern one choice of local features and readout. They do not compare the efficiency of these architectures.
+
+Entity tracking \cite{tracking} and binding interventions \cite{bind} motivate evaluating the association between a person and a value. Recall benchmarks for efficient models \cite{zoo} also motivate testing retrieval separately from aggregate predictive loss. This experiment pairs two manipulations. Reordering the same training statements changes return opportunities. Swapping only the focal names at test time holds the city sequence fixed. These controls let us ask when a gain change carries information specific to an assignment.
+
+\textbf{Scope.}
+Two names, a closed vocabulary and templated statements are far from open-ended discourse. The collision suffix deliberately changes the data distribution. Even the ordinary suffix excludes one topic. Six seeds leave substantial uncertainty and pair training randomness with test sampling. The architecture includes a designed state, three fixed decay rates and a fixed ring. No comparison with a single optimized rate, a learned recurrent baseline or an explicitly addressed store was run. Marginal and node performance further caution against crediting adjacency alone. No claim of general memory emergence, faster learning or lower computing cost follows.
+
+\textbf{An unresolved alternative.}
+A model might retain a name-specific tendency to favor a repeated city without ever updating an explicit relation. The crossed score removes stable name and city effects but preserves any interaction that changes with the name swap. It cannot distinguish this tendency from a representation that supports flexible queries. A test with three or more people, conflicting updates and independently sampled distractors would make a two-way elimination strategy less useful.
+
+\textbf{Conclusion.}
+The models use history-dependent gain changes for short-delay decisions. Increasing long-gap exposure alone did not establish reliable delayed binding. The most discriminating follow-up would test whether a reader trained to suppress shared city preferences can improve single-world owner advantage while keeping trace size and training statements fixed.
+
+\clearpage
+\section{Implementation and reproducibility}\label{sec:impl}
+\textbf{Architecture.}
+Three pre-normalized causal blocks use width 64, two heads, width 192 in each feed-forward layer, learned positions within an event, no biases, non-affine layer normalization and untied input and output matrices. Each model has 128,256 base parameters and nine mixture logits. Online inference carries $3\times3\times192=1,728$ FP32 values (6.75 KiB) per scene. No previous tokens, keys, values or optimizer state are available to a query. All three variants have the same state size. Training stores more than this online state.
+
+\textbf{Training.}
+The current layer's evidence precedes its own gate. For each layer we therefore compute all previous-state reads in parallel by a strictly lower triangular matrix with entries
+\begin{equation}
+ K_{\ell,tr}=\mathbf{1}_{r<t}\sum_k w_{\ell k}(1-\rho_k)\rho_k^{t-r-1}.
+\end{equation}
+We backpropagate through all 96 events. The dense training implementation is quadratic in scene length. AdamW \cite{adam} updates the base parameters with learning rate 0.0015, coefficients $(0.9,0.97)$ and weight decay 0.01. Training uses BF16 autocast, fused updates and CUDA graphs on an NVIDIA GeForce RTX 4090 with Python 3.12.3, PyTorch 2.15.0+cu132 and NumPy 2.5.5. The six models for a given seed are batched but have independent parameters and gradients after initialization.
+
+\textbf{Slow mixture adaptation.}
+Each layer starts with logits $\lambda_\ell=0$ and $w_\ell=\mathrm{softmax}(\lambda_\ell)$. At each step stack the layer's evidence into $X\in\mathbb{R}^{288\times192}$ and center each column. With a fixed random sign matrix $P\in\{-1,1\}^{192\times8}$ (NumPy seed 189), sum
+\[
+ \big[X^\top X-\mathrm{diag}(\mathrm{diag}(X^\top X))\big]P
+\]
+over non-overlapping windows of 256 updates. Compare consecutive flattened sums by cosine similarity. At a window boundary update the exponential mean $v$ of the window-average logit gradient with weight 0.25 on the new gradient. After at least 1,536 steps, if three consecutive similarities exceed 0.8, subtract $0.065\,v/\max(\|v\|_2,10^{-12})$ from the logits and clip to $[-2,2]$. Each layer and model is controlled separately. This is a heuristic for stable activity statistics. Only mixture weights adapt. They remain fixed during evaluation.
+
+\textbf{Online evaluation.}
+At each layer a complete event first reads its previous state. Its own pre-gate evidence is then committed once, independently of later events. A probe takes a copy of this state and supplies only the three question tokens. All comparisons use the same prefix, question and suffix draws for every model within a seed. The independent unit therefore includes variation in optimization, training streams and test histories.
+
+\textbf{Variation between runs.}
+Mean slow weights in layers one through three are 0.83, 0.96 and 0.82 for IID linked models and 0.78, 0.76 and 0.64 for gap-trained linked models. In the latter group the last-layer slow weight ranges from 0.031 to 0.962. Averaging across seeds conceals this variation. A large mixture weight alone cannot establish functional specialization.
+
+\clearpage
+\section{Audit of the primary comparison}
+\begin{table}[h]
+\centering\small
+\begin{tabular*}{.94\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}\toprule
+ &\multicolumn{2}{c}{Eligible returns, gap $\ge32$} &\multicolumn{3}{c}{Linked $D$ at 32 events (pp)}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-6}
+Seed & IID & Gap & IID & Gap & Difference\\\midrule
+89101&13&35,450&1.432&0.477&$-0.955$\\
+89102&14&35,083&0.000&0.000&0.000\\
+89103&20&35,383&0.304&0.477&0.174\\
+89104&9&35,498&0.304&1.259&0.955\\
+89105&18&35,272&0.000&$-0.130$&$-0.130$\\
+89106&15&34,976&0.955&0.043&$-0.911$\\\bottomrule
+\end{tabular*}
+\caption{Unpooled primary outcomes. Differences use unrounded values. Each seed provides 576 paired histories, or 2,304 individual questions per rule and schedule at each delay.}
+\end{table}
+
+\textbf{Checks.}
+A CPU test on a fresh initialization compared the parallel city logits with online predictions across 96 events. The maximum absolute difference was $2.03\times10^{-6}$. Perturbing current and future city tokens left earlier predictions unchanged. A separate last-mention lookup verified the target labels. Evaluation checked parameter fingerprints before and after scoring, query immutability, identical logits across reset worlds and exact reversal under full-state exchange. Regenerating the training streams reproduced their recorded hashes.
+
+\textbf{Materials and disclosure.}
+All examples are synthetic. Code, the analysis plan and per-seed results are available at \repo. OpenAI Codex assisted with experiment design, implementation, execution, verification, analysis, literature searches, figures, and drafting and editing this report.
+\input{references}
